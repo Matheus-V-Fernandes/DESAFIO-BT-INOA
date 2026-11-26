@@ -59,6 +59,9 @@ Console.CancelKeyPress += (_, e) =>
 // Instanciamento do serviço de cotação
 IStockQuoteService quoteService = new SimulationStockQuoteService(buyPrice, sellPrice);
 
+// Instanciamento do serviço de envio de alertas por e-mail
+IAlertService emailService = new EmailService(settings.Smtp, settings.DestinationEmail);
+
 // Inicialização do estado para controle anti-spam
 var lastAlert = AlertState.Neutral;
 var interval = TimeSpan.FromSeconds(settings.CheckIntervalSeconds);
@@ -79,15 +82,29 @@ while (!cts.Token.IsCancellationRequested)
         {
             if (lastAlert != AlertState.SellSent)
             {
+                // Envio do alerta de venda (no caso, para um e-mail)
+                await emailService.SendAlertAsync(
+                    subject: $"[ALERTA DE VENDA] {ticker} atingiu R$ {currentPrice:F2}",
+                    body: $"A cotação de {ticker} subiu para R$ {currentPrice:F2}, ultrapassando o limiar de venda de R$ {sellPrice:F2}.",
+                    cts.Token);
+
                 Console.WriteLine($"                            [!] Preço de {ticker} acima de R$ {sellPrice:F2}, convém VENDER.");
+                Console.WriteLine($"                            E-mail de VENDA enviado para {settings.DestinationEmail}.");
                 lastAlert = AlertState.SellSent;
             }
         }
         else if (currentPrice < buyPrice)
         {
             if (lastAlert != AlertState.BuySent)
-            {
+            {   
+                // Envio do alerta de compra (no caso, para um e-mail)
+                await emailService.SendAlertAsync(
+                    subject: $"[ALERTA DE COMPRA] {ticker} atingiu R$ {currentPrice:F2}",
+                    body: $"A cotação de {ticker} caiu para R$ {currentPrice:F2}, ultrapassando o limiar de compra de R$ {buyPrice:F2}.",
+                    cts.Token);
+
                 Console.WriteLine($"                            [!] Preço de {ticker} abaixo de R$ {buyPrice:F2}, convém COMPRAR.");
+                Console.WriteLine($"                            E-mail de COMPRA enviado para {settings.DestinationEmail}.");
                 lastAlert = AlertState.BuySent;
             }
         }
@@ -97,6 +114,13 @@ while (!cts.Token.IsCancellationRequested)
             lastAlert = AlertState.Neutral;
         }
 
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Erro ao processar alerta: {ex.Message}");
+    }
+    try
+    {
         await Task.Delay(interval, cts.Token);
     }
     catch (OperationCanceledException)
