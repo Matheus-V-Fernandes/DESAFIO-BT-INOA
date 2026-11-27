@@ -56,17 +56,24 @@ Console.CancelKeyPress += (_, e) =>
     cts.Cancel();
 };
 
+// Instanciamento do HttpClient com timeout de 10 segundos
+using var httpClient = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
+
 // Instanciamento do serviço de cotação
-IStockQuoteService quoteService = new SimulationStockQuoteService(buyPrice, sellPrice);
+IStockQuoteService quoteService = settings.UseSimulator
+    ? new SimulationStockQuoteService(buyPrice, sellPrice)
+    : new StockQuoteService(httpClient, settings.StockApi);
 
 // Instanciamento do serviço de envio de alertas por e-mail
 IAlertService emailService = new EmailService(settings.Smtp, settings.DestinationEmail);
 
 // Inicialização do estado para controle anti-spam
 var lastAlert = AlertState.Neutral;
-var interval = TimeSpan.FromSeconds(settings.CheckIntervalSeconds);
 
-Console.WriteLine($"Monitorando {ticker} | Venda > {sellPrice:F2} | Compra < {buyPrice:F2}");
+var interval = TimeSpan.FromSeconds(settings.CheckIntervalSeconds);
+var mode = settings.UseSimulator ? "SIMULADOR" : "API";
+
+Console.WriteLine($"Monitorando {ticker} [{mode}] | Venda > {sellPrice:F2} | Compra < {buyPrice:F2}");
 Console.WriteLine("[Ctrl+C] Sair\n");
 
 // Loop principal de consulta da cotação

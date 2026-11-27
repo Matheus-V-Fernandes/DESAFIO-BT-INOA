@@ -4,6 +4,7 @@ public class AppSettings
 {
     public string DestinationEmail { get; set; } = string.Empty;
     public int CheckIntervalSeconds { get; set; } = 15;
+    public bool UseSimulator { get; set; } = false;
     public StockApiSettings StockApi { get; set; } = new();
     public SmtpSettings Smtp { get; set; } = new();
 }
